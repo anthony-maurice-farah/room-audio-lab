@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive Web Audio engineering experiment by Anthony Farah: reproduce a mono/stereo bypass regression and verify an explicit channel-layout fix.">
+  <meta name="theme-color" content="#0b1016">
+  <title>ROOM / Audio Lab — Anthony Farah</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#experiment">Skip to experiment</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a href="./" class="wordmark" aria-label="ROOM Audio Lab home"><span class="room-mark" aria-hidden="true">R</span><strong>ROOM</strong><span class="divider">/</span><span>Audio Lab</span></a>
+      <nav aria-label="Related work">
+        <a href="https://studio-daw-anthony-farah.pages.dev/studio/" target="_blank" rel="noopener noreferrer">Try ROOM <span aria-hidden="true">↗</span></a>
+        <a href="https://anthony-farah.pages.dev/" target="_blank" rel="noopener noreferrer">Portfolio <span aria-hidden="true">↗</span></a>
+        <a class="source-link" href="https://github.com/anthony-maurice-farah/room-audio-lab" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> An engineering experiment by Anthony Farah</p>
+        <h1 id="page-title">When bypass changes<br>the signal.</h1>
+        <p class="intro">A mono signal can change level when an insert makes its route stereo. Reproduce the difference, make the channel layout explicit, and compare every output sample.</p>
+        <div class="hero-facts"><span>Web Audio API</span><span>Synthetic signals</span><span>Runs in your browser</span></div>
+      </section>
+
+      <section id="experiment" class="lab" aria-label="Interactive channel-routing experiment">
+        <aside class="controls panel">
+          <div class="section-label"><span>01</span> Configure the signal</div>
+          <label for="fixture">Input fixture</label>
+          <select id="fixture" name="fixture"></select>
+          <p id="fixture-description" class="field-note"></p>
+
+          <label for="sample-rate">Sample rate</label>
+          <select id="sample-rate" name="sample-rate"><option value="48000">48,000 Hz</option><option value="44100">44,100 Hz</option></select>
+
+          <div class="label-row"><label for="pan">Pan</label><output id="pan-value" for="pan">Center · 0.00</output></div>
+          <input id="pan" type="range" min="-1" max="1" value="0" step="0.05" aria-describedby="pan-description">
+          <div class="range-labels" id="pan-description"><span>Left</span><button type="button" id="center-pan">Reset to center</button><span>Right</span></div>
+
+          <button id="run" class="button primary" type="button"><span aria-hidden="true">↻</span> Run comparison</button>
+          <p id="render-status" class="render-status" role="status" aria-live="polite">Preparing the first comparison…</p>
+          <div class="control-bottom"><span class="small-dot" aria-hidden="true"></span><p>Rendering is silent.<br>Sound plays only when you press Play.</p></div>
+        </aside>
+
+        <div class="results-area">
+          <div class="section-label result-label"><span>02</span> Compare the routes <span class="small-label">Select a graph to inspect</span></div>
+          <div class="comparison-cards" role="group" aria-label="Choose graph to inspect">
+            <button id="implicit-card" class="comparison-card selected" type="button" data-mode="implicit" aria-pressed="true">
+              <div class="card-heading"><span class="step-tag">A</span><h2>Implicit channels</h2><span id="implicit-badge" class="result-badge neutral">Waiting</span></div>
+              <p>The dry route stays mono. A bypassed insert forces stereo before the panner.</p>
+              <div class="card-number"><strong id="implicit-level">—</strong><span>RMS level change</span></div>
+              <div class="card-foot"><span>Maximum sample error</span><code id="implicit-error">—</code></div>
+            </button>
+            <button id="explicit-card" class="comparison-card" type="button" data-mode="explicit" aria-pressed="false">
+              <div class="card-heading"><span class="step-tag">B</span><h2>Explicit stereo</h2><span id="explicit-badge" class="result-badge neutral">Waiting</span></div>
+              <p>Both routes start with the same stereo boundary. Bypassing preserves the layout.</p>
+              <div class="card-number"><strong id="explicit-level">—</strong><span>RMS level change</span></div>
+              <div class="card-foot"><span>Maximum sample error</span><code id="explicit-error">—</code></div>
+            </button>
+          </div>
+
+          <section class="scope-panel panel" aria-labelledby="scope-title">
+            <div class="scope-header"><div><p class="eyebrow small">Output inspection</p><h2 id="scope-title">Implicit channel graph</h2></div><div class="channel-selector" role="group" aria-label="Plot output channel"><button type="button" data-channel="0" aria-pressed="true">L</button><button type="button" data-channel="1" aria-pressed="false">R</button></div></div>
+            <div class="graph" id="routing-graph" aria-label="Current routing diagram"></div>
+            <div class="legend"><span><i class="line ref" aria-hidden="true"></i> Reference · no insert</span><span><i class="line bypass" aria-hidden="true"></i> Bypassed stereo insert</span></div>
+            <canvas id="waveform" height="176" role="img" aria-label="Reference and bypassed output waveforms" aria-describedby="chart-note"></canvas>
+            <div class="difference-label"><span>Difference · bypass minus reference</span><span id="difference-scale">—</span></div>
+            <canvas id="difference" height="72" role="img" aria-label="Difference waveform" aria-describedby="chart-note"></canvas>
+            <p class="chart-note" id="chart-note">The plot shows the first 20 ms. Metrics compare the full 400 ms render, including both channels.</p>
+            <div class="playback"><button type="button" class="button secondary" id="play-reference" disabled><span aria-hidden="true">▷</span> Play reference</button><button type="button" class="button secondary" id="play-bypassed" disabled><span aria-hidden="true">▷</span> Play bypassed</button><button type="button" class="text-button" id="stop">Stop</button><span id="play-status" class="small-label" role="status">Playback at 12% gain</span></div>
+            <div class="metric-table-wrap"><table class="metric-table"><caption>Full-render measurements</caption><thead><tr><th scope="col">Channel</th><th scope="col">Reference RMS</th><th scope="col">Bypass RMS</th><th scope="col">Level change</th><th scope="col">Max. error</th></tr></thead><tbody id="channel-metrics"><tr><td colspan="5">Run a comparison to inspect both output channels.</td></tr></tbody></table></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="explanation-grid" aria-label="What this demonstrates">
+        <article class="explanation"><div class="section-label"><span>03</span> The cause</div><h2>Same gain. Different channels.</h2><p>A centered <code>StereoPannerNode</code> applies equal-power panning to a mono input. A stereo input follows a different path. A unity-gain node can therefore change the output simply by making the input stereo.</p><p>With the mono tone at center, this example should expose about <strong>+3.01 dB</strong> in the implicit graph. Stereo and silence fixtures are useful controls: they should not reproduce that same mono-only transition.</p></article>
+        <article class="explanation"><div class="section-label"><span>04</span> The contract</div><h2>Choose the layout before the split.</h2><p>The explicit graph establishes two channels before either route. A bypassed insert then receives the same layout as the dry path. The comparison accepts at most <code>1e-5</code> absolute sample error.</p><p>This chooses a stereo input contract; it does not loudness-normalize the old mono route. It checks routing consistency, without hiding differences through level matching or time alignment.</p></article>
+      </section>
+
+      <section class="verification panel" aria-labelledby="verification-title">
+        <div><p class="eyebrow small">Evidence you can rerun</p><h2 id="verification-title">Test the fix beyond one tone.</h2><p>Six fixtures, two sample rates, three pan positions. The suite checks both channels, a known failing control, silence, channel isolation, and impulse alignment.</p><p id="suite-status" class="suite-status" role="status" aria-live="polite">The full browser suite has not run in this session.</p></div>
+        <div class="verification-actions"><button type="button" id="run-suite" class="button secondary">Run browser checks <span aria-hidden="true">→</span></button><a href="./tests/browser.html" target="_blank" rel="noopener noreferrer">Open detailed test runner <span aria-hidden="true">↗</span></a></div>
+      </section>
+
+      <section class="scope-note"><h2>A small, inspectable example.</h2><p>This independently written lab is inspired by a routing regression in ROOM. It contains no production engine, user recordings, licensed samples, or private project data. It uses only built-in browser audio nodes and synthetic signals. Prepared with AI assistance.</p></section>
+    </main>
+    <footer><span>Anthony Farah <span class="footer-divider">/</span> Software Developer</span><a href="https://www.w3.org/TR/webaudio/#stereopannernode" target="_blank" rel="noopener noreferrer">Web Audio specification <span aria-hidden="true">↗</span></a><span>No uploads. No tracking. No API keys.</span></footer>
+  </div>
+</body>
+</html>

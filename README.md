@@ -95,6 +95,18 @@ The suite covers:
 Results are specific to the browser that runs them. Passing this focused suite
 does not establish that every browser, every effect, or all of ROOM is correct.
 
+### Automated verification
+
+[GitHub Actions](https://github.com/anthony-maurice-farah/room-audio-lab/actions/workflows/verify.yml)
+runs the Node tests and the actual browser suite in Google Chrome, including
+desktop and mobile interface checks. Each run records measured JSON results
+and screenshots as artifacts retained for seven days. Inspect the run status
+and its commit before treating it as verification of a particular revision.
+
+The optional automation driver is `scripts/browser_qa.py`. It requires Python,
+`playwright==1.66.0`, and an installed Google Chrome. These are verification
+tools only; the application itself needs no package installation or API keys.
+
 ## Read the implementation
 
 | File | Responsibility |
