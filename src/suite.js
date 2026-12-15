@@ -2,6 +2,10 @@ import { FIXTURES, SAMPLE_RATES, createFixture } from './fixtures.js';
 import { renderRoute, runComparison } from './audio.js';
 import { compareSignals } from './metrics.js';
 
+// Center panning can leave a tiny trigonometric rounding residual (about 1e-17).
+// This threshold is far below the 1e-5 full-signal comparison tolerance.
+const ISOLATION_TOLERANCE = 1e-12;
+
 /** Browser-only regression suite. Assertions inspect actual OfflineAudioContext output. */
 export async function runBrowserSuite(onProgress = () => {}) {
   const results = [];
@@ -44,8 +48,8 @@ export async function runBrowserSuite(onProgress = () => {}) {
         }
         if ((fixture.id === 'left-only' || fixture.id === 'right-only') && pan === 0) {
           const silentChannel = fixture.id === 'left-only' ? 1 : 0;
-          record(`No unintended channel bleed: ${label}`, fixed.channels[silentChannel].candidatePeak === 0,
-            { silentChannel, peak: fixed.channels[silentChannel].candidatePeak });
+          record(`No unintended channel bleed: ${label}`, fixed.channels[silentChannel].candidatePeak <= ISOLATION_TOLERANCE,
+            { silentChannel, peak: fixed.channels[silentChannel].candidatePeak, tolerance: ISOLATION_TOLERANCE });
         }
       }
     }
